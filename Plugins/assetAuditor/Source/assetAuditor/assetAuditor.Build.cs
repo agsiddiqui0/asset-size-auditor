@@ -43,6 +43,8 @@ public class assetAuditor : ModuleRules
 				"Engine",
 				"Slate",
 				"SlateCore",
+				"AssetRegistry",
+				"ContentBrowser",
 				// ... add private dependencies that you statically link with here ...	
 			}
 			);
