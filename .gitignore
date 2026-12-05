@@ -1,0 +1,17 @@
+# Unreal build output and caches (regenerated on build)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+
+# Visual Studio files (regenerate with "Generate Visual Studio project files")
+.vs/
+*.sln
+*.slnx
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+
+# Starter content packs (Epic's sample assets, ~145 MB; add them through the editor instead)
+Content/
