@@ -1,4 +1,4 @@
-// Core audit logic, kept free of Slate so it can be tested alone.
+// Audit logic (no UI code, so it can be tested on its own)
 
 #pragma once
 
@@ -10,8 +10,8 @@ struct FAssetAuditRow
 	FString AssetName;
 	FString ClassName;
 	int64   DiskSizeBytes = 0;     // this package only
-	int32   DependencyCount = 0;   // transitive
-	int64   TotalSizeBytes = 0;    // this + everything it depends on
+	int32   DependencyCount = 0;   // direct and indirect
+	int64   TotalSizeBytes = 0;    // this + all its dependencies
 	bool    bPossiblyUnused = false;
 	bool    bOversized = false;
 };
@@ -23,4 +23,8 @@ public:
 
 private:
 	int64 GetDiskSize(const FName& PackageName) const;
+	void  CollectDependencies(const FName& Root, TSet<FName>& OutVisited) const; // breadth-first search
+
+	// Saved package sizes (so each one is only looked up once)
+	mutable TMap<FName, int64> SizeCache;
 };

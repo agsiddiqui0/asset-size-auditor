@@ -8,12 +8,13 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 {
 	TArray<FAssetAuditRow> Rows;
 
-	// Find all assets under ContentPath, recursively.
+	// Get every asset in ContentPath (including subfolders)
 	IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
 
 	TArray<FAssetData> Assets;
 	AR.GetAssetsByPath(ContentPath, Assets, /*bRecursive*/ true);
 
+	SizeCache.Reset();
 	Rows.Reserve(Assets.Num());
 	for (const FAssetData& Asset : Assets)
 	{
@@ -22,8 +23,17 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 		Row.AssetName   = Asset.AssetName.ToString();
 		Row.ClassName   = Asset.AssetClassPath.GetAssetName().ToString();
 
-		Row.DiskSizeBytes  = GetDiskSize(Asset.PackageName);
-		Row.TotalSizeBytes = Row.DiskSizeBytes;
+		Row.DiskSizeBytes = GetDiskSize(Asset.PackageName);
+
+		// Add up the size of this asset and everything it uses
+		TSet<FName> Visited;
+		CollectDependencies(Asset.PackageName, Visited);
+
+		Row.DependencyCount = Visited.Num() - 1; // don't count the asset itself
+		for (const FName& Pkg : Visited)
+		{
+			Row.TotalSizeBytes += GetDiskSize(Pkg);
+		}
 	}
 
 	return Rows;
@@ -31,9 +41,51 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 
 int64 FAssetAuditor::GetDiskSize(const FName& PackageName) const
 {
+	if (const int64* Cached = SizeCache.Find(PackageName))
+	{
+		return *Cached;
+	}
+
 	IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
 
-	// Unset if the package has no data (e.g. never saved).
+	// Use 0 if there's no data (the package was never saved)
 	TOptional<FAssetPackageData> PackageData = AR.GetAssetPackageDataCopy(PackageName);
-	return PackageData.IsSet() ? PackageData->DiskSize : 0;
+	const int64 Size = PackageData.IsSet() ? PackageData->DiskSize : 0;
+
+	SizeCache.Add(PackageName, Size);
+	return Size;
+}
+
+void FAssetAuditor::CollectDependencies(const FName& Root, TSet<FName>& OutVisited) const
+{
+	IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+
+	TQueue<FName> Queue;
+	Queue.Enqueue(Root);
+	OutVisited.Add(Root);
+
+	FName Pkg;
+	TArray<FName> Deps;
+	while (Queue.Dequeue(Pkg))
+	{
+		Deps.Reset();
+		AR.GetDependencies(Pkg, Deps);
+
+		for (const FName& Dep : Deps)
+		{
+			// Skip /Script packages (they have no disk size since they're not asset files)
+			if (Dep.ToString().StartsWith(TEXT("/Script/")))
+			{
+				continue;
+			}
+
+			// Only queue new packages (so nothing is counted twice)
+			bool bAlreadyVisited = false;
+			OutVisited.Add(Dep, &bAlreadyVisited);
+			if (!bAlreadyVisited)
+			{
+				Queue.Enqueue(Dep);
+			}
+		}
+	}
 }
