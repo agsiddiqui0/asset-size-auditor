@@ -4,9 +4,8 @@
 #include "assetAuditorStyle.h"
 #include "assetAuditorCommands.h"
 #include "LevelEditor.h"
+#include "SAssetAuditPanel.h"
 #include "Widgets/Docking/SDockTab.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/Text/STextBlock.h"
 #include "ToolMenus.h"
 
 static const FName assetAuditorTabName("assetAuditor");
@@ -32,7 +31,7 @@ void FassetAuditorModule::StartupModule()
 	UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FassetAuditorModule::RegisterMenus));
 	
 	FGlobalTabmanager::Get()->RegisterNomadTabSpawner(assetAuditorTabName, FOnSpawnTab::CreateRaw(this, &FassetAuditorModule::OnSpawnPluginTab))
-		.SetDisplayName(LOCTEXT("FassetAuditorTabTitle", "assetAuditor"))
+		.SetDisplayName(LOCTEXT("FassetAuditorTabTitle", "Asset Auditor"))
 		.SetMenuType(ETabSpawnerMenuType::Hidden);
 }
 
@@ -54,23 +53,10 @@ void FassetAuditorModule::ShutdownModule()
 
 TSharedRef<SDockTab> FassetAuditorModule::OnSpawnPluginTab(const FSpawnTabArgs& SpawnTabArgs)
 {
-	FText WidgetText = FText::Format(
-		LOCTEXT("WindowWidgetText", "Add code to {0} in {1} to override this window's contents"),
-		FText::FromString(TEXT("FassetAuditorModule::OnSpawnPluginTab")),
-		FText::FromString(TEXT("assetAuditor.cpp"))
-		);
-
 	return SNew(SDockTab)
 		.TabRole(ETabRole::NomadTab)
 		[
-			// Put your tab content here!
-			SNew(SBox)
-			.HAlign(HAlign_Center)
-			.VAlign(VAlign_Center)
-			[
-				SNew(STextBlock)
-				.Text(WidgetText)
-			]
+			SNew(SAssetAuditPanel)
 		];
 }
 
