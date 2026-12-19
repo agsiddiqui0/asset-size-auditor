@@ -16,6 +16,10 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 
 	SizeCache.Reset();
 	Rows.Reserve(Assets.Num());
+
+	//Reused for every asset so the set isn't reallocated each time
+	TSet<FName> Visited;
+
 	for (const FAssetData& Asset : Assets)
 	{
 		FAssetAuditRow& Row = Rows.AddDefaulted_GetRef();
@@ -26,7 +30,6 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 		Row.DiskSizeBytes = GetDiskSize(Asset.PackageName);
 
 		//Add up the size of this asset + everything it uses
-		TSet<FName> Visited;
 		CollectDependencies(Asset.PackageName, Visited);
 
 		Row.DependencyCount = Visited.Num() - 1; //don't count the asset itself

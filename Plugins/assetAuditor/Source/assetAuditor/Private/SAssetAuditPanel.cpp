@@ -1,5 +1,7 @@
 #include "SAssetAuditPanel.h"
 
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Modules/ModuleManager.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
@@ -109,6 +111,7 @@ void SAssetAuditPanel::Construct(const FArguments& InArgs)
 			[
 				SNew(SButton)
 				.Text(LOCTEXT("ScanButton", "Scan"))
+				.IsEnabled(this, &SAssetAuditPanel::IsScanEnabled)
 				.OnClicked(this, &SAssetAuditPanel::OnScanClicked)
 			]
 		]
@@ -175,6 +178,13 @@ FReply SAssetAuditPanel::OnScanClicked()
 		: FText::Format(LOCTEXT("StatusEmpty", "No assets found under {0}. Paths look like /Game or /Game/Characters."), FText::FromString(Path)));
 
 	return FReply::Handled();
+}
+
+bool SAssetAuditPanel::IsScanEnabled() const
+{
+	//Registry is still filling in right after the editor starts so a scan then would miss assets
+	const IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+	return !AR.IsLoadingAssets();
 }
 
 TSharedRef<ITableRow> SAssetAuditPanel::OnGenerateRow(TSharedPtr<FAssetAuditRow> Item, const TSharedRef<STableViewBase>& OwnerTable)

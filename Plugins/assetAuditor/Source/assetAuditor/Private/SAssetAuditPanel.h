@@ -20,6 +20,7 @@ public:
 
 private:
 	FReply OnScanClicked();
+	bool IsScanEnabled() const;
 	TSharedRef<ITableRow> OnGenerateRow(TSharedPtr<FAssetAuditRow> Item, const TSharedRef<STableViewBase>& OwnerTable);
 
 	FAssetAuditor Auditor;
