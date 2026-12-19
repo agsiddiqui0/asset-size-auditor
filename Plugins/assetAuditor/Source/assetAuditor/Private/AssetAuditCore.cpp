@@ -8,7 +8,7 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 {
 	TArray<FAssetAuditRow> Rows;
 
-	// Get every asset in ContentPath (including subfolders)
+	//Get every asset in ContentPath (includes subfolders)
 	IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
 
 	TArray<FAssetData> Assets;
@@ -25,11 +25,11 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 
 		Row.DiskSizeBytes = GetDiskSize(Asset.PackageName);
 
-		// Add up the size of this asset and everything it uses
+		//Add up the size of this asset + everything it uses
 		TSet<FName> Visited;
 		CollectDependencies(Asset.PackageName, Visited);
 
-		Row.DependencyCount = Visited.Num() - 1; // don't count the asset itself
+		Row.DependencyCount = Visited.Num() - 1; //don't count the asset itself
 		for (const FName& Pkg : Visited)
 		{
 			Row.TotalSizeBytes += GetDiskSize(Pkg);
@@ -48,7 +48,7 @@ int64 FAssetAuditor::GetDiskSize(const FName& PackageName) const
 
 	IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
 
-	// Use 0 if there's no data (the package was never saved)
+	//Use 0 if there's no data (i.e., the package was never saved)
 	TOptional<FAssetPackageData> PackageData = AR.GetAssetPackageDataCopy(PackageName);
 	const int64 Size = PackageData.IsSet() ? PackageData->DiskSize : 0;
 
@@ -73,13 +73,13 @@ void FAssetAuditor::CollectDependencies(const FName& Root, TSet<FName>& OutVisit
 
 		for (const FName& Dep : Deps)
 		{
-			// Skip /Script packages (they have no disk size since they're not asset files)
+			//Skip /Script packages (they have no disk size since they're not asset files)
 			if (Dep.ToString().StartsWith(TEXT("/Script/")))
 			{
 				continue;
 			}
 
-			// Only queue new packages (so nothing is counted twice)
+			//Only queue new packages (ensures nothing is counted twice)
 			bool bAlreadyVisited = false;
 			OutVisited.Add(Dep, &bAlreadyVisited);
 			if (!bAlreadyVisited)
