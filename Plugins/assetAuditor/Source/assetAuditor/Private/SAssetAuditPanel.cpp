@@ -138,11 +138,21 @@ void SAssetAuditPanel::Construct(const FArguments& InArgs)
 			(
 				SNew(SHeaderRow)
 				+ SHeaderRow::Column(Name).DefaultLabel(LOCTEXT("ColName", "Name")).FillWidth(0.28f)
+				.SortMode(this, &SAssetAuditPanel::GetColumnSortMode, Name)
+				.OnSort(this, &SAssetAuditPanel::OnColumnSortModeChanged)
 				+ SHeaderRow::Column(Class).DefaultLabel(LOCTEXT("ColClass", "Class")).FillWidth(0.18f)
+				.SortMode(this, &SAssetAuditPanel::GetColumnSortMode, Class)
+				.OnSort(this, &SAssetAuditPanel::OnColumnSortModeChanged)
 				+ SHeaderRow::Column(Size).DefaultLabel(LOCTEXT("ColSize", "Size")).FillWidth(0.12f)
+				.SortMode(this, &SAssetAuditPanel::GetColumnSortMode, Size)
+				.OnSort(this, &SAssetAuditPanel::OnColumnSortModeChanged)
 				+ SHeaderRow::Column(Deps).DefaultLabel(LOCTEXT("ColDeps", "Deps")).FillWidth(0.08f)
+				.SortMode(this, &SAssetAuditPanel::GetColumnSortMode, Deps)
+				.OnSort(this, &SAssetAuditPanel::OnColumnSortModeChanged)
 				+ SHeaderRow::Column(Total).DefaultLabel(LOCTEXT("ColTotal", "Total Size")).FillWidth(0.14f)
-				+ SHeaderRow::Column(Flags).DefaultLabel(LOCTEXT("ColFlags", "Flags")).FillWidth(0.20f)
+				.SortMode(this, &SAssetAuditPanel::GetColumnSortMode, Total)
+				.OnSort(this, &SAssetAuditPanel::OnColumnSortModeChanged)
+				+ SHeaderRow::Column(Flags).DefaultLabel(LOCTEXT("ColFlags", "Flags")).FillWidth(0.20f) //Flags not sortable since they have neither .SortMode nor .OnSort
 			)
 		]
 	];
@@ -165,11 +175,8 @@ FReply SAssetAuditPanel::OnScanClicked()
 		Items.Add(MakeShareable(&Row));
 	}
 
-	//Start with largest total cost
-	Items.Sort([](const TSharedPtr<FAssetAuditRow>& A, const TSharedPtr<FAssetAuditRow>& B)
-	{
-		return A->TotalSizeBytes > B->TotalSizeBytes;
-	});
+	//Applies the user's current column sort to the new results (defalt is Total Size, descending)
+	SortItems();
 
 	ListView->RequestListRefresh();
 
@@ -213,6 +220,40 @@ bool SAssetAuditPanel::IsScanEnabled() const
 TSharedRef<ITableRow> SAssetAuditPanel::OnGenerateRow(TSharedPtr<FAssetAuditRow> Item, const TSharedRef<STableViewBase>& OwnerTable)
 {
 	return SNew(SAssetAuditRow, OwnerTable).Item(Item);
+}
+
+//Sort implementations
+EColumnSortMode::Type SAssetAuditPanel::GetColumnSortMode(FName ColumnId) const
+{
+	//Only the active column shows an arrow
+	return ColumnId == SortColumn ? SortMode : EColumnSortMode::None;
+}
+
+void SAssetAuditPanel::OnColumnSortModeChanged(EColumnSortPriority::Type Priority, const FName& ColumnId, EColumnSortMode::Type NewMode)
+{
+	SortColumn = ColumnId;
+	SortMode = NewMode;   //the header flips Ascending/Descending
+	SortItems();
+	ListView->RequestListRefresh();
+}
+
+void SAssetAuditPanel::SortItems()
+{
+	using namespace AssetAuditColumns;
+	const bool bAscending = (SortMode == EColumnSortMode::Ascending);
+
+	Items.Sort([this, bAscending](const TSharedPtr<FAssetAuditRow>& A, const TSharedPtr<FAssetAuditRow>& B)
+		{
+			//Negative if A < B, positive if A > B, 0 if A == B
+			int32 Result = 0;
+			if (SortColumn == Name) { Result = A->AssetName.Compare(B->AssetName, ESearchCase::IgnoreCase); }
+			else if (SortColumn == Class) { Result = A->ClassName.Compare(B->ClassName, ESearchCase::IgnoreCase); }
+			else if (SortColumn == Size) { Result = (A->DiskSizeBytes > B->DiskSizeBytes) - (A->DiskSizeBytes < B->DiskSizeBytes); }
+			else if (SortColumn == Deps) { Result = A->DependencyCount - B->DependencyCount; }
+			else if (SortColumn == Total) { Result = (A->TotalSizeBytes > B->TotalSizeBytes) - (A->TotalSizeBytes < B->TotalSizeBytes); }
+
+			return bAscending ? Result < 0 : Result > 0;
+		});
 }
 
 #undef LOCTEXT_NAMESPACE

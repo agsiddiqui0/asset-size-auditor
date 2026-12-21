@@ -6,6 +6,7 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Views/SListView.h"
 #include "AssetAuditCore.h"
+#include "Widgets/Views/SHeaderRow.h"
 
 class SEditableTextBox;
 class STextBlock;
@@ -22,6 +23,13 @@ private:
 	FReply OnScanClicked();
 	bool IsScanEnabled() const;
 	TSharedRef<ITableRow> OnGenerateRow(TSharedPtr<FAssetAuditRow> Item, const TSharedRef<STableViewBase>& OwnerTable);
+
+	EColumnSortMode::Type GetColumnSortMode(FName ColumnId) const;
+	void OnColumnSortModeChanged(EColumnSortPriority::Type Priority, const FName& ColumnId, EColumnSortMode::Type NewMode);
+	void SortItems();
+
+	FName SortColumn = "Total";
+	EColumnSortMode::Type SortMode = EColumnSortMode::Descending;
 
 	FAssetAuditor Auditor;
 
