@@ -35,6 +35,14 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 		{
 			Row.TotalSizeBytes += GetDiskSize(Pkg);
 		}
+
+		//Flag assets bigger than threshold
+		Row.bOversized = Row.DiskSizeBytes > OversizeThresholdBytes;
+
+		//If package has no referencers, then it might be unused (can still be loaded by path)
+		TArray<FName> Referencers;
+		AR.GetReferencers(Asset.PackageName, Referencers);
+		Row.bPossiblyUnused = Referencers.IsEmpty();
 	}
 
 	return Rows;
