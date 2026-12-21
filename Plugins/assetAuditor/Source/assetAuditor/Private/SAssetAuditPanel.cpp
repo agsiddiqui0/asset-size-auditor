@@ -173,8 +173,31 @@ FReply SAssetAuditPanel::OnScanClicked()
 
 	ListView->RequestListRefresh();
 
+	//Calculate totals for summary line
+	int64 TotalBytes = 0;
+	int32 NumOversized = 0;
+	int32 NumUnused = 0;
+
+	for (const TSharedPtr<FAssetAuditRow>& Item : Items)
+	{
+		TotalBytes += Item->DiskSizeBytes;
+		if (Item->bOversized)
+		{
+			NumOversized++;	
+		}
+		if (Item->bPossiblyUnused)
+		{
+			NumUnused++;	
+		}
+	}
+
 	StatusText->SetText(Items.Num() > 0
-		? FText::Format(LOCTEXT("StatusDone", "Scanned {0} assets under {1}."), FText::AsNumber(Items.Num()), FText::FromString(Path))
+		? FText::Format(LOCTEXT("StatusDone", "{0} assets under {1}: {2}, {3} oversized, {4} possibly unused"),
+			FText::AsNumber(Items.Num()),
+			FText::FromString(Path),
+			FText::AsMemory(static_cast<uint64>(TotalBytes)),
+			FText::AsNumber(NumOversized),
+			FText::AsNumber(NumUnused))
 		: FText::Format(LOCTEXT("StatusEmpty", "No assets found under {0}. Paths look like /Game or /Game/Characters."), FText::FromString(Path)));
 
 	return FReply::Handled();
