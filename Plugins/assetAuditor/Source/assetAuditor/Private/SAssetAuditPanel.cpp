@@ -172,7 +172,7 @@ FReply SAssetAuditPanel::OnScanClicked()
 	Items.Reset(Results.Num());
 	for (FAssetAuditRow& Row : Results)
 	{
-		Items.Add(MakeShareable(&Row));
+		Items.Add(MakeShared<FAssetAuditRow>(MoveTemp(Row)));
 	}
 
 	//Applies the user's current column sort to the new results (defalt is Total Size, descending)
