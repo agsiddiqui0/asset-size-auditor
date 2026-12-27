@@ -4,14 +4,15 @@ An editor tool that shows what each asset really costs. It scans a content folde
 
 Built with Unreal Engine 5.9.
 
-![Results table](Docs/results-table.png)
+![Results table](Docs/results-table-2.png)
 
 ## Features
 - Scan any content path (like `/Game` or `/Game/Characters`), including subfolders
-- Table with name, class, size, dependency count, total size and flags, sortable by clicking the column headers
+- Table with name, class, size, dependency count, total size, chunk and flags, sortable by clicking the column headers
+- Chunk column showing which packaged chunk (pak file) each asset is assigned to
 - Flagged assets shown in red:
   - **Oversized:** larger than 50 MB on disk
-  - **Possibly unused:** no other asset references it
+  - **Possibly unused:** no other asset references it (chunk labels don't count)
 - Summary line with the asset count, combined size and number of flagged assets
 - CSV export to `Saved/AssetAudit.csv`, in the same order as the table
 
@@ -27,6 +28,7 @@ The scan logic (`AssetAuditCore`) has no UI code. The table and buttons are in a
 - Shared dependencies count toward every asset that uses them, so total sizes shouldn't be added together.
 - Assets that reference each other in a loop have the same total size. For example, a level and its separately saved actors all show the size of the whole level.
 - "Possibly unused" is a hint to check, not a reason to delete. Code can still load an asset by its path.
+- Chunks come from the project's Primary Asset Labels and Asset Manager rules, and assets with no rule show chunk 0. The game is only split into chunks if **Generate Chunks** is on in the project's Packaging settings.
 
 ## Building
 1. Clone the repo, right-click `auditDemo.uproject` and choose **Generate Visual Studio project files** (on Windows 11 it's under **Show more options**).
