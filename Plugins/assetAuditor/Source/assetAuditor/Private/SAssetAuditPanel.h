@@ -21,7 +21,9 @@ public:
 
 private:
 	FReply OnScanClicked();
+	FReply OnExportClicked();
 	bool IsScanEnabled() const;
+	bool IsExportEnabled() const;
 	TSharedRef<ITableRow> OnGenerateRow(TSharedPtr<FAssetAuditRow> Item, const TSharedRef<STableViewBase>& OwnerTable);
 
 	EColumnSortMode::Type GetColumnSortMode(FName ColumnId) const;

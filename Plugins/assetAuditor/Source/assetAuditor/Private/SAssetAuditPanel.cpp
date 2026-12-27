@@ -9,6 +9,10 @@
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Views/SHeaderRow.h"
 #include "Widgets/Views/STableRow.h"
+#include "Framework/Notifications/NotificationManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Widgets/Notifications/SNotificationList.h"
 
 #define LOCTEXT_NAMESPACE "SAssetAuditPanel"
 
@@ -20,6 +24,12 @@ namespace AssetAuditColumns
 	static const FName Deps("Deps");
 	static const FName Total("Total");
 	static const FName Flags("Flags");
+}
+
+//Helper to wrap text in quotes so commas inside don't split the column
+static FString CsvQuote(const FString& Value)
+{
+	return TEXT("\"") + Value.Replace(TEXT("\""), TEXT("\"\"")) + TEXT("\"");
 }
 
 //One row of the results table (one text cell per column)
@@ -114,6 +124,16 @@ void SAssetAuditPanel::Construct(const FArguments& InArgs)
 				.IsEnabled(this, &SAssetAuditPanel::IsScanEnabled)
 				.OnClicked(this, &SAssetAuditPanel::OnScanClicked)
 			]
+
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
+			.Padding(6.f, 0.f, 0.f, 0.f)
+			[
+				SNew(SButton)
+					.Text(LOCTEXT("ExportButton", "Export CSV"))
+					.IsEnabled(this, &SAssetAuditPanel::IsExportEnabled)
+					.OnClicked(this, &SAssetAuditPanel::OnExportClicked)
+			]
 		]
 
 		//Status line
@@ -158,6 +178,7 @@ void SAssetAuditPanel::Construct(const FArguments& InArgs)
 	];
 }
 
+//Scan Button Logic
 FReply SAssetAuditPanel::OnScanClicked()
 {
 	//Asset Registry paths look like /Game/Characters (w/ no trailing slash)
@@ -175,7 +196,7 @@ FReply SAssetAuditPanel::OnScanClicked()
 		Items.Add(MakeShared<FAssetAuditRow>(MoveTemp(Row)));
 	}
 
-	//Applies the user's current column sort to the new results (defalt is Total Size, descending)
+	//Applies the user's current column sort to the new results (default is Total Size, descending)
 	SortItems();
 
 	ListView->RequestListRefresh();
@@ -220,6 +241,47 @@ bool SAssetAuditPanel::IsScanEnabled() const
 TSharedRef<ITableRow> SAssetAuditPanel::OnGenerateRow(TSharedPtr<FAssetAuditRow> Item, const TSharedRef<STableViewBase>& OwnerTable)
 {
 	return SNew(SAssetAuditRow, OwnerTable).Item(Item);
+}
+
+//CSV Export Button
+bool SAssetAuditPanel::IsExportEnabled() const
+{
+	//Nothing to export until a scan has found assets
+	return Items.Num() > 0;
+}
+
+FReply SAssetAuditPanel::OnExportClicked()
+{
+	FString Csv = TEXT("Name,Class,Path,SizeBytes,Deps,TotalBytes,Oversized,PossiblyUnused\n");
+
+	for (const TSharedPtr<FAssetAuditRow>& Item : Items)
+	{
+		Csv += FString::Printf(TEXT("%s,%s,%s,%lld,%d,%lld,%s,%s\n"),
+			*CsvQuote(Item->AssetName),
+			*CsvQuote(Item->ClassName),
+			*CsvQuote(Item->PackageName.ToString()),
+			Item->DiskSizeBytes,
+			Item->DependencyCount,
+			Item->TotalSizeBytes,
+			Item->bOversized ? TEXT("Yes") : TEXT("No"),
+			Item->bPossiblyUnused ? TEXT("Yes") : TEXT("No"));
+	}
+
+	const FString FilePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("AssetAudit.csv"));
+	const bool bSaved = FFileHelper::SaveStringToFile(Csv, *FilePath, FFileHelper::EEncodingOptions::ForceUTF8);
+
+	FNotificationInfo Info(bSaved
+		? FText::Format(LOCTEXT("ExportDone", "Exported {0} assets to {1}"), FText::AsNumber(Items.Num()), FText::FromString(FilePath))
+		: FText::Format(LOCTEXT("ExportFailed", "Couldn't save {0}. Is it open in another program?"), FText::FromString(FilePath)));
+	Info.ExpireDuration = 5.f;
+
+	TSharedPtr<SNotificationItem> Toast = FSlateNotificationManager::Get().AddNotification(Info);
+	if (Toast.IsValid())
+	{
+		Toast->SetCompletionState(bSaved ? SNotificationItem::CS_Success : SNotificationItem::CS_Fail);
+	}
+
+	return FReply::Handled();
 }
 
 //Sort implementations
