@@ -9,11 +9,15 @@ struct FAssetAuditRow
 	FName   PackageName;
 	FString AssetName;
 	FString ClassName;
-	int64   DiskSizeBytes = 0;     // this package only
-	int32   DependencyCount = 0;   // direct and indirect
-	int64   TotalSizeBytes = 0;    // this + all its dependencies
+	int64   DiskSizeBytes = 0;     //this package only
+	int32   DependencyCount = 0;   //direct and indirect
+	int64   TotalSizeBytes = 0;    //this + all its dependencies
 	bool    bPossiblyUnused = false;
 	bool    bOversized = false;
+	TArray<int32> ChunkIds; //empty = no rule, so chunk 0
+
+	FString GetChunkText() const;
+	int32 GetFirstChunk() const { return ChunkIds.IsEmpty() ? 0 : ChunkIds[0]; }
 };
 
 class FAssetAuditor

@@ -24,6 +24,7 @@ namespace AssetAuditColumns
 	static const FName Deps("Deps");
 	static const FName Total("Total");
 	static const FName Flags("Flags");
+	static const FName Chunk("Chunk");
 }
 
 //Helper to wrap text in quotes so commas inside don't split the column
@@ -68,6 +69,8 @@ public:
 			if (Item->bPossiblyUnused) { Parts.Add(TEXT("Possibly unused")); }
 			Text = FText::FromString(FString::Join(Parts, TEXT(", ")));
 		}
+		else if (ColumnName == Chunk)
+			{ Text = FText::FromString(Item->GetChunkText()); }
 
 		const bool bFlagged = Item->bOversized || Item->bPossiblyUnused;
 
@@ -172,6 +175,9 @@ void SAssetAuditPanel::Construct(const FArguments& InArgs)
 				+ SHeaderRow::Column(Total).DefaultLabel(LOCTEXT("ColTotal", "Total Size")).FillWidth(0.14f)
 				.SortMode(this, &SAssetAuditPanel::GetColumnSortMode, Total)
 				.OnSort(this, &SAssetAuditPanel::OnColumnSortModeChanged)
+				+ SHeaderRow::Column(Chunk).DefaultLabel(LOCTEXT("ColChunk", "Chunk")).FillWidth(0.08f)
+				.SortMode(this, &SAssetAuditPanel::GetColumnSortMode, Chunk)
+				.OnSort(this, &SAssetAuditPanel::OnColumnSortModeChanged)
 				+ SHeaderRow::Column(Flags).DefaultLabel(LOCTEXT("ColFlags", "Flags")).FillWidth(0.20f) //Flags not sortable since they have neither .SortMode nor .OnSort
 			)
 		]
@@ -252,14 +258,15 @@ bool SAssetAuditPanel::IsExportEnabled() const
 
 FReply SAssetAuditPanel::OnExportClicked()
 {
-	FString Csv = TEXT("Name,Class,Path,SizeBytes,Deps,TotalBytes,Oversized,PossiblyUnused\n");
+	FString Csv = TEXT("Name,Class,Path,Chunk,SizeBytes,Deps,TotalBytes,Oversized,PossiblyUnused\n");
 
 	for (const TSharedPtr<FAssetAuditRow>& Item : Items)
 	{
-		Csv += FString::Printf(TEXT("%s,%s,%s,%lld,%d,%lld,%s,%s\n"),
+		Csv += FString::Printf(TEXT("%s,%s,%s,%s,%lld,%d,%lld,%s,%s\n"),
 			*CsvQuote(Item->AssetName),
 			*CsvQuote(Item->ClassName),
 			*CsvQuote(Item->PackageName.ToString()),
+			*CsvQuote(Item->GetChunkText()),
 			Item->DiskSizeBytes,
 			Item->DependencyCount,
 			Item->TotalSizeBytes,
@@ -313,6 +320,7 @@ void SAssetAuditPanel::SortItems()
 			else if (SortColumn == Size) { Result = (A->DiskSizeBytes > B->DiskSizeBytes) - (A->DiskSizeBytes < B->DiskSizeBytes); }
 			else if (SortColumn == Deps) { Result = A->DependencyCount - B->DependencyCount; }
 			else if (SortColumn == Total) { Result = (A->TotalSizeBytes > B->TotalSizeBytes) - (A->TotalSizeBytes < B->TotalSizeBytes); }
+			else if (SortColumn == Chunk) { Result = A->GetFirstChunk() - B->GetFirstChunk(); }
 
 			return bAscending ? Result < 0 : Result > 0;
 		});

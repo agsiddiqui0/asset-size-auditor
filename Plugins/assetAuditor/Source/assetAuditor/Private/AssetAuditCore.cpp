@@ -3,6 +3,12 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Modules/ModuleManager.h"
+#include "Engine/AssetManager.h"
+
+FString FAssetAuditRow::GetChunkText() const
+{
+	return ChunkIds.IsEmpty() ? TEXT("0") : FString::JoinBy(ChunkIds, TEXT("+"), [](int32 Id) { return FString::FromInt(Id); });
+}
 
 TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 OversizeThresholdBytes)
 {
@@ -16,6 +22,10 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 
 	SizeCache.Reset();
 	Rows.Reserve(Assets.Num());
+
+	//Refresh chunk rules so new or edited labels are picked up
+	UAssetManager& AssetManager = UAssetManager::Get();
+	AssetManager.UpdateManagementDatabase(EUpdateManagementDatabaseFlags::ForceRefresh);
 
 	for (const FAssetData& Asset : Assets)
 	{
@@ -43,6 +53,10 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 		TArray<FName> Referencers;
 		AR.GetReferencers(Asset.PackageName, Referencers);
 		Row.bPossiblyUnused = Referencers.IsEmpty();
+
+		//Get chunk(s) current asset would be packaged in
+		AssetManager.GetPackageChunkIds(Asset.PackageName, nullptr, Asset.GetChunkIDs(), Row.ChunkIds);
+		Row.ChunkIds.Sort();
 	}
 
 	return Rows;
