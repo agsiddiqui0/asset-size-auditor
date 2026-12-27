@@ -4,6 +4,7 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Modules/ModuleManager.h"
 #include "Engine/AssetManager.h"
+#include "Engine/PrimaryAssetLabel.h"
 
 FString FAssetAuditRow::GetChunkText() const
 {
@@ -26,6 +27,16 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 	//Refresh chunk rules so new or edited labels are picked up
 	UAssetManager& AssetManager = UAssetManager::Get();
 	AssetManager.UpdateManagementDatabase(EUpdateManagementDatabaseFlags::ForceRefresh);
+
+	//Find chunk labels since they reference assets w/o using them
+	TArray<FAssetData> LabelAssets;
+	AR.GetAssetsByClass(UPrimaryAssetLabel::StaticClass()->GetClassPathName(), LabelAssets);
+
+	TSet<FName> LabelPackages;
+	for (const FAssetData& Label : LabelAssets)
+	{
+		LabelPackages.Add(Label.PackageName);
+	}
 
 	for (const FAssetData& Asset : Assets)
 	{
@@ -52,7 +63,10 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 		//If package has no referencers, then it might be unused (can still be loaded by path)
 		TArray<FName> Referencers;
 		AR.GetReferencers(Asset.PackageName, Referencers);
-		Row.bPossiblyUnused = Referencers.IsEmpty();
+
+		//Ignore labels since they don't count as a use and a label isn't unused itself
+		Referencers.RemoveAll([&LabelPackages](const FName& Ref) { return LabelPackages.Contains(Ref); });
+		Row.bPossiblyUnused = Referencers.IsEmpty() && !LabelPackages.Contains(Asset.PackageName);
 
 		//Get chunk(s) current asset would be packaged in
 		AssetManager.GetPackageChunkIds(Asset.PackageName, nullptr, Asset.GetChunkIDs(), Row.ChunkIds);
