@@ -16,18 +16,19 @@ Built with Unreal Engine 5.9.
   - **Possibly unused:** no other asset references it (chunk labels don't count)
 - Summary line with the number of assets, the sum of their own sizes, and how many are oversized or possibly unused
 - CSV export to `Saved/AssetAudit.csv`, in the same order as the table
+- **Hard references only** checkbox to leave soft and editor-only references out of the dependency count and total size
 
 ## How it works
-1. **Find the assets.** The Asset Registry lists every asset under the path, so the assets themselves don't have to be loaded into memory. Scanning is disabled until the registry has finished loading, since an early scan would miss assets.
+1. **Find the assets.** The Asset Registry lists every asset under the path, meaning the assets themselves don't have to be loaded into memory. Scanning is disabled until the registry has finished loading, since an early scan would miss assets.
 2. **Walk the dependencies.** A breadth-first search starts at each asset, finds everything it references, then everything those reference, and so on. This includes engine and plugin content outside the scanned folder. A visited set makes sure each package is only counted once, and stops the search from looping forever when assets reference each other. `/Script` packages are skipped because they are code, not content.
-3. **Add up the sizes.** The total size is the asset plus everything the search reached. Package sizes are saved in a cache, so a dependency shared by many assets is only looked up once per scan.
+3. **Add up the sizes.** The total size is the asset plus everything the search reached. Package sizes are saved in a cache, thus a dependency shared by many assets is only looked up once per scan.
 
 The scan logic (`AssetAuditCore`) has no UI code. The table and buttons are in a separate Slate widget (`SAssetAuditPanel`).
 
 ## Reading the results
 - Sizes are for the asset files saved on disk. Unreal converts and compresses assets when packaging, so sizes in the final game will be different.
-- Dependencies include soft references (assets loaded only when needed) and editor-only references, so a total can be larger than what the game loads at once.
-- Shared dependencies count toward every asset that uses them, so adding up the Total Size column would count them more than once.
+- By default, dependencies include soft references (assets loaded only when needed) and editor-only references. Consequently, a total can be larger than what loads with the asset. Tick **Hard references only** to leave those out.
+- Shared dependencies count toward every asset that uses them. As a result, adding up the Total Size column would count them more than once.
 - Assets that reference each other in a loop have the same total size. For example, a level and its separately saved actors all show the size of the whole level and everything it uses.
 - "Possibly unused" is a hint to check, not a reason to delete. Code can still load an asset by its path.
 - Chunks come from the project's Primary Asset Labels and Asset Manager rules, and assets with no rule show chunk 0. The game is only split into chunks if **Generate Chunks** is on in the project's Packaging settings.
