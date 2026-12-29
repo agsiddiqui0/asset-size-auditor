@@ -11,7 +11,7 @@ FString FAssetAuditRow::GetChunkText() const
 	return ChunkIds.IsEmpty() ? TEXT("0") : FString::JoinBy(ChunkIds, TEXT("+"), [](int32 Id) { return FString::FromInt(Id); });
 }
 
-TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 OversizeThresholdBytes)
+TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 OversizeThresholdBytes, bool bHardOnly)
 {
 	TArray<FAssetAuditRow> Rows;
 
@@ -49,7 +49,7 @@ TArray<FAssetAuditRow> FAssetAuditor::Scan(const FName& ContentPath, int64 Overs
 
 		//Add up the size of this asset + everything it uses (fresh visited set for each asset)
 		TSet<FName> Visited;
-		CollectDependencies(Asset.PackageName, Visited);
+		CollectDependencies(Asset.PackageName, Visited, bHardOnly);
 
 		Row.DependencyCount = Visited.Num() - 1; //don't count the asset itself
 		for (const FName& Pkg : Visited)
@@ -93,9 +93,17 @@ int64 FAssetAuditor::GetDiskSize(const FName& PackageName) const
 	return Size;
 }
 
-void FAssetAuditor::CollectDependencies(const FName& Root, TSet<FName>& OutVisited) const
+void FAssetAuditor::CollectDependencies(const FName& Root, TSet<FName>& OutVisited, bool bHardOnly) const
 {
 	IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+
+	//Default: count every reference (including soft and editor-only references)
+	//If bHardOnly is True, only count references that are both hard (load with the asset) and used in the game (not editor-only)
+	UE::AssetRegistry::FDependencyQuery Query;
+	if (bHardOnly)
+	{
+		Query = UE::AssetRegistry::FDependencyQuery(UE::AssetRegistry::EDependencyQuery::Hard | UE::AssetRegistry::EDependencyQuery::Game);
+	}
 
 	TQueue<FName> Queue;
 	Queue.Enqueue(Root);
@@ -106,7 +114,7 @@ void FAssetAuditor::CollectDependencies(const FName& Root, TSet<FName>& OutVisit
 	while (Queue.Dequeue(Pkg))
 	{
 		Deps.Reset();
-		AR.GetDependencies(Pkg, Deps);
+		AR.GetDependencies(Pkg, Deps, UE::AssetRegistry::EDependencyCategory::Package, Query);
 
 		for (const FName& Dep : Deps)
 		{

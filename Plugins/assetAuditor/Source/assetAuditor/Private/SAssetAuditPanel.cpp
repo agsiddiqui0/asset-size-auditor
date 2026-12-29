@@ -13,6 +13,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Widgets/Notifications/SNotificationList.h"
+#include "Widgets/Input/SCheckBox.h"
 
 #define LOCTEXT_NAMESPACE "SAssetAuditPanel"
 
@@ -120,6 +121,21 @@ void SAssetAuditPanel::Construct(const FArguments& InArgs)
 
 			+ SHorizontalBox::Slot()
 			.AutoWidth()
+			.VAlign(VAlign_Center)
+			.Padding(6.f, 0.f, 0.f, 0.f)
+			[
+				SNew(SCheckBox)
+					.IsEnabled(this, &SAssetAuditPanel::IsScanEnabled)
+					.OnCheckStateChanged(this, &SAssetAuditPanel::OnHardOnlyChanged)
+					.ToolTipText(LOCTEXT("HardOnlyTooltip", "Only count dependencies that load with the asset in the game (skips soft and editor-only references)"))
+					[
+						SNew(STextBlock)
+							.Text(LOCTEXT("HardOnly", "Hard references only"))
+					]
+			]
+
+			+ SHorizontalBox::Slot()
+			.AutoWidth()
 			.Padding(6.f, 0.f, 0.f, 0.f)
 			[
 				SNew(SButton)
@@ -204,7 +220,7 @@ FReply SAssetAuditPanel::OnScanClicked()
 		Path.LeftChopInline(1);
 	}
 
-	TArray<FAssetAuditRow> Results = Auditor.Scan(FName(*Path), OversizeThresholdBytes);
+	TArray<FAssetAuditRow> Results = Auditor.Scan(FName(*Path), OversizeThresholdBytes, bHardOnly);
 
 	Items.Reset(Results.Num());
 	for (FAssetAuditRow& Row : Results)
@@ -245,6 +261,16 @@ FReply SAssetAuditPanel::OnScanClicked()
 		: FText::Format(LOCTEXT("StatusEmpty", "No assets found under {0}. Paths look like /Game or /Game/Characters."), FText::FromString(Path)));
 
 	return FReply::Handled();
+}
+
+//Rescan right away so the table always matches the checkbox
+void SAssetAuditPanel::OnHardOnlyChanged(ECheckBoxState NewState)
+{
+	bHardOnly = (NewState == ECheckBoxState::Checked);
+	if (Items.Num() > 0)
+	{
+		OnScanClicked();
+	}
 }
 
 bool SAssetAuditPanel::IsScanEnabled() const

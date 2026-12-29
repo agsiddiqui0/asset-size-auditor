@@ -23,11 +23,11 @@ struct FAssetAuditRow
 class FAssetAuditor
 {
 public:
-	TArray<FAssetAuditRow> Scan(const FName& ContentPath, int64 OversizeThresholdBytes);
+	TArray<FAssetAuditRow> Scan(const FName& ContentPath, int64 OversizeThresholdBytes, bool bHardOnly);
 
 private:
 	int64 GetDiskSize(const FName& PackageName) const;
-	void  CollectDependencies(const FName& Root, TSet<FName>& OutVisited) const; // breadth-first search
+	void  CollectDependencies(const FName& Root, TSet<FName>& OutVisited, bool bHardOnly) const; // breadth-first search
 
 	// Saved package sizes (so each one is only looked up once)
 	mutable TMap<FName, int64> SizeCache;

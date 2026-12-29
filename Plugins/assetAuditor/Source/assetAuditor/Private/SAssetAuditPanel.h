@@ -23,6 +23,7 @@ public:
 private:
 	FReply OnScanClicked();
 	FReply OnExportClicked();
+	void OnHardOnlyChanged(ECheckBoxState NewState);
 	bool IsScanEnabled() const;
 	bool IsExportEnabled() const;
 	TSharedRef<ITableRow> OnGenerateRow(TSharedPtr<FAssetAuditRow> Item, const TSharedRef<STableViewBase>& OwnerTable);
@@ -43,5 +44,6 @@ private:
 	TSharedPtr<STextBlock> StatusText;
 	TSharedPtr<SListView<TSharedPtr<FAssetAuditRow>>> ListView;
 
+	bool bHardOnly = false;
 	int64 OversizeThresholdBytes = 50ll * 1024 * 1024; // 50 MB
 };
