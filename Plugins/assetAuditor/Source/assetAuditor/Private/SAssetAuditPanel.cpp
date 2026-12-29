@@ -184,6 +184,16 @@ void SAssetAuditPanel::Construct(const FArguments& InArgs)
 	];
 }
 
+//Fills in the path and scans it (used by the folder right-click menu)
+void SAssetAuditPanel::AuditPath(const FString& Path)
+{
+	PathBox->SetText(FText::FromString(Path));
+	if (IsScanEnabled())
+	{
+		OnScanClicked();
+	}
+}
+
 //Scan Button Logic
 FReply SAssetAuditPanel::OnScanClicked()
 {

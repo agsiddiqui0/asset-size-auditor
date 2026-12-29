@@ -18,6 +18,7 @@ public:
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
+	void AuditPath(const FString& Path);
 
 private:
 	FReply OnScanClicked();

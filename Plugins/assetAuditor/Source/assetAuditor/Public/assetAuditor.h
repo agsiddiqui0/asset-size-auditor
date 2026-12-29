@@ -6,6 +6,7 @@
 
 class FToolBarBuilder;
 class FMenuBuilder;
+class SAssetAuditPanel;
 
 class FassetAuditorModule : public IModuleInterface
 {
@@ -21,9 +22,12 @@ public:
 private:
 
 	void RegisterMenus();
+	void AuditFolder(FString Path);
 
 	TSharedRef<class SDockTab> OnSpawnPluginTab(const class FSpawnTabArgs& SpawnTabArgs);
 
 private:
 	TSharedPtr<class FUICommandList> PluginCommands;
+	//WeakPtr so the module doesn't keep the panel alive after its tab closes
+	TWeakPtr<SAssetAuditPanel> AuditPanel;
 };

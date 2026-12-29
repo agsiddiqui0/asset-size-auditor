@@ -7,6 +7,7 @@
 #include "SAssetAuditPanel.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "ToolMenus.h"
+#include "ContentBrowserMenuContexts.h"
 
 static const FName assetAuditorTabName("assetAuditor");
 
@@ -53,16 +54,30 @@ void FassetAuditorModule::ShutdownModule()
 
 TSharedRef<SDockTab> FassetAuditorModule::OnSpawnPluginTab(const FSpawnTabArgs& SpawnTabArgs)
 {
+	//Save panel when the tab opens
+	TSharedRef<SAssetAuditPanel> Panel = SNew(SAssetAuditPanel);
+	AuditPanel = Panel;
+
 	return SNew(SDockTab)
 		.TabRole(ETabRole::NomadTab)
 		[
-			SNew(SAssetAuditPanel)
+			Panel
 		];
 }
 
 void FassetAuditorModule::PluginButtonClicked()
 {
 	FGlobalTabmanager::Get()->TryInvokeTab(assetAuditorTabName);
+}
+
+void FassetAuditorModule::AuditFolder(FString Path)
+{
+	//Opens the tab or brings it to the front if it's already open
+	FGlobalTabmanager::Get()->TryInvokeTab(assetAuditorTabName);
+	if (TSharedPtr<SAssetAuditPanel> Panel = AuditPanel.Pin())
+	{
+		Panel->AuditPath(Path);
+	}
 }
 
 void FassetAuditorModule::RegisterMenus()
@@ -87,6 +102,26 @@ void FassetAuditorModule::RegisterMenus()
 				Entry.SetCommandList(PluginCommands);
 			}
 		}
+	}
+
+	//Folder right-click menu in the Content Browser
+	{
+		UToolMenu* FolderMenu = UToolMenus::Get()->ExtendMenu("ContentBrowser.FolderContextMenu");
+		FToolMenuSection& Section = FolderMenu->FindOrAddSection("PathContextBulkOperations");
+		Section.AddDynamicEntry("AssetAuditorFolder", FNewToolMenuSectionDelegate::CreateLambda([this](FToolMenuSection& InSection)
+			{
+				//Only show it when exactly one content folder is selected
+				const UContentBrowserFolderContext* Context = InSection.FindContext<UContentBrowserFolderContext>();
+				if (Context && Context->NumAssetPaths == 1 && Context->SelectedPackagePaths.Num() == 1)
+				{
+					InSection.AddMenuEntry(
+						"AuditThisFolder",
+						LOCTEXT("AuditFolder", "Audit folder"),
+						LOCTEXT("AuditFolderTooltip", "Scan this folder in the Asset Auditor"),
+						FSlateIcon(),
+						FUIAction(FExecuteAction::CreateRaw(this, &FassetAuditorModule::AuditFolder, Context->SelectedPackagePaths[0])));
+				}
+			}));
 	}
 }
 
