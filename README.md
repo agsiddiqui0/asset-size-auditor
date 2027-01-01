@@ -4,14 +4,16 @@ This is an editor tool that shows the full size cost of each asset in a content 
 
 Built with Unreal Engine 5.9.
 
-![Results table](Docs/results-table-2.png)
+![Results table](Docs/results-table-3.png)
+
+*The oversized limit was lowered from 50 MiB to 1 MiB for this screenshot to show all three flag colors.*
 
 ## Features
 - Scan any content path (like `/Game` or `/Game/Characters`), including subfolders
 - Right-click a folder in the Content Browser and choose **Audit folder** to scan it directly
 - Table with name, class, size, dependency count, total size, chunk and flags. Click a column header to sort (every column except flags)
 - Chunk column showing which packaged chunk (pak file) each asset is assigned to
-- Flagged assets shown in red:
+- Flagged assets are colored by priority: red for rows with both flags, orange for oversized-only rows, yellow for possibly-unused-only rows
   - **Oversized:** the asset's own file is larger than 50 MiB (its dependencies don't count toward this)
   - **Possibly unused:** no other asset references it (chunk labels don't count)
 - Summary line with the number of assets, the sum of their own sizes, and how many are oversized or possibly unused
@@ -21,7 +23,7 @@ Built with Unreal Engine 5.9.
 ## How it works
 1. **Find the assets.** The Asset Registry lists every asset under the path, meaning the assets themselves don't have to be loaded into memory. Scanning is disabled until the registry has finished loading, since an early scan would miss assets.
 2. **Walk the dependencies.** A breadth-first search starts at each asset, finds everything it references, then everything those reference, and so on. This includes engine and plugin content outside the scanned folder. A visited set makes sure each package is only counted once, and stops the search from looping forever when assets reference each other. `/Script` packages are skipped because they are code, not content.
-3. **Add up the sizes.** The total size is the asset plus everything the search reached. Package sizes are saved in a cache, thus a dependency shared by many assets is only looked up once per scan.
+3. **Add up the sizes.** The total size is the asset plus everything the search reached. Package sizes are saved in a cache, which means a dependency shared by many assets is only looked up once per scan.
 
 The scan logic (`AssetAuditCore`) has no UI code. The table and buttons are in a separate Slate widget (`SAssetAuditPanel`).
 
