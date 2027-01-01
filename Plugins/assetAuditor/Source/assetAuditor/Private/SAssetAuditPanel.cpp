@@ -75,12 +75,27 @@ public:
 
 		const bool bFlagged = Item->bOversized || Item->bPossiblyUnused;
 
+		//Color priority: both flags (red) --> oversized only (orange) --> possibly unused only (yellow)
+		FSlateColor RowColor = FSlateColor::UseForeground();
+		if (Item->bOversized && Item->bPossiblyUnused)
+		{
+			RowColor = FLinearColor(FColor::FromHex(TEXT("F5253D"))); //Oversized and possibly unused is red
+		}
+		else if (Item->bOversized)
+		{
+			RowColor = FLinearColor(FColor::FromHex(TEXT("F57520"))); //Oversized is orange
+		}
+		else if (Item->bPossiblyUnused)
+		{
+			RowColor = FLinearColor(FColor::FromHex(TEXT("F0C829"))); //Possibly unused is yellow
+		}
+
 		return SNew(SBox)
 			.Padding(FMargin(4.f, 2.f))
 			[
 				SNew(STextBlock)
 				.Text(Text)
-				.ColorAndOpacity(bFlagged ? FSlateColor(FLinearColor(1.f, 0.45f, 0.35f)) : FSlateColor::UseForeground())
+				.ColorAndOpacity(RowColor)
 			];
 	}
 
